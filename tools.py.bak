@@ -1,0 +1,134 @@
+﻿"""Инструменты Давида: чтение базы знаний и доступ к Obsidian-vault."""
+import re
+from pathlib import Path
+
+from config import KNOWLEDGE_DIR, SKILLS_DIR, MAX_TOOL_FILE_KB, TOOL_PREVIEW_LINES
+import vault_tools as vault
+
+READ_MARKER = re.compile(r"READ_FILE[:：]\s*([^\s]+)")
+
+VAULT_LIST_MARKER = re.compile(r"^\s*VAULT_LIST\b(?:\s*[:：]\s*([^\s]+))?\s*$")
+VAULT_READ_MARKER = re.compile(r"^\s*VAULT_READ\b\s*[:：]\s*(.+?)\s*$")
+VAULT_AUDIT_MARKER = re.compile(r"^\s*VAULT_AUDIT\b\s*[:：]\s*(.+?)\s*$")
+
+
+def resolve_path(name):
+    name = name.strip().replace("\\", "/").rstrip(".,;:")
+    candidates = [
+        KNOWLEDGE_DIR / (name + ".md"),
+        KNOWLEDGE_DIR / name,
+        SKILLS_DIR / (name + ".md"),
+        SKILLS_DIR / name / "SKILL.md",
+    ]
+    allowed = [p.resolve() for p in (KNOWLEDGE_DIR, SKILLS_DIR)]
+    for cand in candidates:
+        try:
+            res = cand.resolve()
+        except OSError:
+            continue
+        if (res == allowed[0] or allowed[0] in res.parents or
+                res == allowed[1] or allowed[1] in res.parents):
+            if res.exists() and res.is_file():
+                return res
+    return None
+
+
+def read_file(name):
+    path = resolve_path(name)
+    if path is None:
+        return None
+    data = path.read_bytes()
+    if len(data) > MAX_TOOL_FILE_KB * 1024:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        lines = text.splitlines()
+        head = "\n".join(lines[:TOOL_PREVIEW_LINES])
+        return (f"[файл {path.name}: показаны первые {TOOL_PREVIEW_LINES} "
+                f"строк из {len(lines)}]\n\n{head}")
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def _is_vault_token(token):
+    t = token.replace("\\", "/")
+    return t.startswith("david/")
+
+
+def fetch_marked(text):
+    results = []
+    for token in READ_MARKER.findall(text):
+        token = token.strip()
+        if _is_vault_token(token):
+            try:
+                content = vault.read_note(token)
+            except Exception:
+                content = ""
+        else:
+            content = read_file(token)
+        if content:
+            results.append((token, content))
+    return results
+
+
+def _clip(text, limit=6000):
+    if len(text) <= limit:
+        return text
+    return text[:limit] + "\n...[обрезано инструментом]"
+
+
+def fetch_vault_marked(text):
+    results = []
+    seen = set()
+
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+
+        m = VAULT_LIST_MARKER.match(line)
+        if m:
+            folder = (m.group(1) or "").strip().strip('"')
+            key = ("VAULT_LIST", folder)
+            if key in seen:
+                continue
+            seen.add(key)
+            try:
+                notes = vault.list_notes(folder or "")
+                body = "\n".join(notes) if notes else "(вложенных .md нет)"
+            except Exception as e:
+                body = "ОШИБКА: %s" % e
+            label = "VAULT_LIST" + ((" " + folder) if folder else "")
+            results.append((label, _clip(body)))
+            continue
+
+        m = VAULT_READ_MARKER.match(line)
+        if m:
+            path = m.group(1).strip().strip('"')
+            key = ("VAULT_READ", path)
+            if key in seen:
+                continue
+            seen.add(key)
+            try:
+                body = vault.read_note(path)
+            except Exception as e:
+                body = "ОШИБКА: %s" % e
+            results.append(("VAULT_READ " + path, _clip(body)))
+            continue
+
+        m = VAULT_AUDIT_MARKER.match(line)
+        if m:
+            path = m.group(1).strip().strip('"')
+            key = ("VAULT_AUDIT", path)
+            if key in seen:
+                continue
+            seen.add(key)
+            try:
+                rep = vault.audit_note(path)
+                body = ("verdict: %s\nнарушений: %d\nfile: %s\n" % (
+                    rep["verdict"], len(rep["violations"]), rep["file"]))
+                if rep["violations"]:
+                    body += "\n".join("- " + v for v in rep["violations"])
+            except Exception as e:
+                body = "ОШИБКА: %s" % e
+            results.append(("VAULT_AUDIT " + path, _clip(body)))
+            continue
+
+    return results

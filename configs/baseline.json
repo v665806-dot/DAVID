@@ -1,0 +1,61 @@
+{
+  "name": "baseline",
+  "ts": "2026-12-02T00:54:26",
+  "model": "david-qwen",
+  "base_url": "http://127.0.0.1:11434",
+  "tag": "",
+  "think": false,
+  "num_ctx": 8192,
+  "model_bytes": null,
+  "ollama_env": {
+    "OLLAMA_KV_CACHE_TYPE": "q8_0"
+  },
+  "ollama_ps": [
+    "NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL"
+  ],
+  "flushed": true,
+  "reload_s": 3.56,
+  "cache": {
+    "prompt_tokens": 3959,
+    "cold_prefill_s": 16.94,
+    "cold_ttft_ms": 21736.4,
+    "warm_prefill_s": 0.178,
+    "warm_ttft_ms": 213.3,
+    "warm2_prefill_s": 0.14,
+    "warm2_ttft_ms": 173.6,
+    "mutated_prefill_s": 1.243,
+    "mutated_ttft_ms": 1271.0,
+    "cache_hit": true,
+    "prefix_survives_tail_change": true,
+    "saved_ms_per_turn": 16762.0
+  },
+  "c1": {
+    "ttft_ms": 458.5,
+    "ttft_hidden_ms": 458.5,
+    "wall_s": 24.7,
+    "prefill_tps": 9296.5,
+    "decode_tps": 7.4,
+    "prompt_tokens": 3983.0,
+    "prefill_ms_per_tok": 0.1
+  },
+  "cN": {
+    "concurrency": 2,
+    "wall_s": 53.35,
+    "aggregate_tps": 6.7,
+    "per_stream_tps": 7.1,
+    "ttft_max_ms": 30350.1,
+    "errors": 0
+  },
+  "tool_round": {
+    "tool_round_wall_s": 20.94,
+    "tool_round_prefill_tokens": 8066,
+    "tool_round_step_ttft_ms": [
+      975.8,
+      729.2
+    ]
+  },
+  "ps_after": [
+    "NAME                 ID              SIZE      PROCESSOR          CONTEXT    RUNNER      UNTIL              ",
+    "david-qwen:latest    7f7e88f7dc08    3.5 GB    30%/70% CPU/GPU    8192       llamacpp    4 minutes from now"
+  ]
+}
